@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Accesos - Menú Principal</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+        .container {
+            background-color: #fff;
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.05);
+            width: 100%;
+            max-width: 600px;
+            text-align: center;
+        }
+        h1 {
+            color: #2c3e50;
+            margin-top: 0;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+        p {
+            color: #7f8c8d;
+            margin-bottom: 30px;
+            font-size: 16px;
+        }
+        .card-container {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .card {
+            background-color: #fafafa;
+            border: 2px solid #ecf0f1;
+            border-radius: 10px;
+            padding: 30px 20px;
+            width: 200px;
+            text-decoration: none;
+            color: #2c3e50;
+            transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            border-color: #3498db;
+            box-shadow: 0 8px 15px rgba(52, 152, 219, 0.1);
+        }
+        .card-icon {
+            font-size: 40px;
+            margin-bottom: 15px;
+        }
+        .card-title {
+            font-weight: bold;
+            font-size: 18px;
+            margin-bottom: 10px;
+        }
+        .card-desc {
+            font-size: 13px;
+            color: #7f8c8d;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Sistema de Control de Accesos</h1>
+    <p>Selecciona el módulo al que deseas ingresar.</p>
+    
+    <div class="card-container">
+        <!-- Tarjeta Carga de Pases -->
+        <a href="/dashboard" class="card">
+            <div class="card-icon">📁</div>
+            <div class="card-title">Cargar Lista</div>
+            <div class="card-desc">Sube archivo Excel y genera códigos QR</div>
+        </a>
+
+        <!-- Tarjeta Escáner de Entrada -->
+        <a href="/scanner" class="card">
+            <div class="card-icon">📷</div>
+            <div class="card-title">Escanear Pases</div>
+            <div class="card-desc">Valida el acceso con pistola USB o cámara</div>
+        </a>
+    </div>
+</div>
+
+</body>
+</html>
