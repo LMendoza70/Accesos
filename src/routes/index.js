@@ -3,6 +3,7 @@ const router = express.Router();
 const multer = require('multer');
 const ExcelJS = require('exceljs');
 const QRCode = require('qrcode');
+const { createCanvas, loadImage } = require('canvas');
 const nodemailer = require('nodemailer');
 const db = require('../config/database');
 
@@ -49,13 +50,19 @@ router.post('/upload-excel', upload.single('excelFile'), async (req, res) => {
         let correosEnviados = 0;
         const listaMatriculas = [];
 
-        // Leer el archivo Excel
+        // Leer el archivo Excel (Columna 1: Matrícula, Columna 2: Nombre)
         worksheet.eachRow((row, rowNumber) => {
-            const celda = row.getCell(1).value;
-            if (celda) {
-                const matricula = String(celda).trim();
+            // Saltamos la fila 1 si parece ser el encabezado
+            if (rowNumber === 1 && String(row.getCell(1).value).toLowerCase().includes('matricula')) return;
+
+            const celdaMat = row.getCell(1).value;
+            const celdaNom = row.getCell(2).value;
+            
+            if (celdaMat) {
+                const matricula = String(celdaMat).trim();
+                const nombre = celdaNom ? String(celdaNom).trim() : 'Estudiante';
                 if (matricula.length > 0) {
-                    listaMatriculas.push(matricula);
+                    listaMatriculas.push({ matricula, nombre });
                 }
             }
         });
@@ -66,11 +73,13 @@ router.post('/upload-excel', upload.single('excelFile'), async (req, res) => {
             VALUES (?, ?, ?, 0)
         `);
 
-        const insertMany = db.transaction((matriculas) => {
-            for (const mat of matriculas) {
+        const insertMany = db.transaction((lista) => {
+            for (const item of lista) {
+                const mat = item.matricula;
+                const nom = item.nombre;
                 const correo = `${mat}@uthh.edu.mx`;
-                insertStmt.run(`${mat}-1`, mat, correo);
-                insertStmt.run(`${mat}-2`, mat, correo);
+                insertStmt.run(`${mat}-1-${nom}`, mat, correo);
+                insertStmt.run(`${mat}-2-${nom}`, mat, correo);
                 pasesGenerados += 2;
             }
         });
@@ -79,17 +88,39 @@ router.post('/upload-excel', upload.single('excelFile'), async (req, res) => {
         insertMany(listaMatriculas);
         console.log(`Pases guardados en BD: ${pasesGenerados}`);
 
+        // Función para generar QR más grande con texto al pie
+        const generarQRConTexto = async (codigo, textoPie) => {
+            const qrBuffer = await QRCode.toBuffer(codigo, { width: 400, margin: 2 });
+            const qrImage = await loadImage(qrBuffer);
+            
+            const canvas = createCanvas(qrImage.width, qrImage.height + 60);
+            const ctx = canvas.getContext('2d');
+            
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(qrImage, 0, 0);
+            
+            ctx.font = 'bold 22px Arial';
+            ctx.fillStyle = '#000000';
+            ctx.textAlign = 'center';
+            ctx.fillText(textoPie, canvas.width / 2, qrImage.height + 40);
+            
+            return canvas.toBuffer('image/png');
+        };
+
         // 2. GENERACIÓN DE QR Y ENVÍO DE CORREOS
-        // Usamos un bucle for...of clásico con await para controlar la concurrencia
-        for (const mat of listaMatriculas) {
-            const codigo1 = `${mat}-1`;
-            const codigo2 = `${mat}-2`;
+        for (const item of listaMatriculas) {
+            const mat = item.matricula;
+            const nom = item.nombre;
+            const codigo1 = `${mat}-1-${nom}`;
+            const codigo2 = `${mat}-2-${nom}`;
             const correoDestino = `${mat}@uthh.edu.mx`;
 
             try {
-                // Generar códigos QR en formato Buffer (imagen PNG en memoria)
-                const qrBuffer1 = await QRCode.toBuffer(codigo1);
-                const qrBuffer2 = await QRCode.toBuffer(codigo2);
+                // Generar códigos QR en formato Buffer dibujados con Canvas
+                const textoPie = `${mat} - ${nom}`;
+                const qrBuffer1 = await generarQRConTexto(codigo1, textoPie);
+                const qrBuffer2 = await generarQRConTexto(codigo2, textoPie);
 
                 // Configurar las opciones del correo
                 const mailOptions = {
@@ -101,7 +132,7 @@ router.post('/upload-excel', upload.single('excelFile'), async (req, res) => {
                             <div style="text-align: center; border-bottom: 2px solid #3498db; padding-bottom: 15px; margin-bottom: 20px;">
                                 <h2 style="color: #2c3e50; margin: 0;">Control de Accesos Institucional</h2>
                             </div>
-                            <p style="color: #34495e; font-size: 16px;">Hola <strong>${mat}</strong>,</p>
+                            <p style="color: #34495e; font-size: 16px;">Hola <strong>${nom} (${mat})</strong>,</p>
                             <p style="color: #34495e; font-size: 16px;">Adjunto a este correo encontrarás tus pases de acceso generados exitosamente.</p>
                             <p style="color: #34495e; font-size: 16px;">Por favor, <strong>descarga las dos imágenes de los códigos QR</strong> que se encuentran adjuntas y preséntalas en los filtros de acceso correspondientes.</p>
                             <br>
